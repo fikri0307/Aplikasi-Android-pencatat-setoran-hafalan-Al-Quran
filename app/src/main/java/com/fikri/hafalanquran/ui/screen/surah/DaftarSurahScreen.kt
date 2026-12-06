@@ -35,29 +35,27 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fikri.hafalanquran.R
 import com.fikri.hafalanquran.ui.components.ErrorStateView
 import com.fikri.hafalanquran.ui.components.LoadingStateView
-import com.fikri.hafalanquran.ui.theme.AmiriFontFamily
 import com.fikri.hafalanquran.ui.theme.HafalanSpacing
 import com.fikri.hafalanquran.ui.theme.ParchmentBorder
 import com.fikri.hafalanquran.ui.theme.ParchmentDivider
 import com.fikri.hafalanquran.ui.theme.ParchmentTrack
+import com.fikri.hafalanquran.ui.theme.SurahArabicTextStyle
+
+private val SurahCardBorder = BorderStroke(1.dp, ParchmentDivider)
 
 @Composable
 fun DaftarSurahScreen(
@@ -132,11 +130,12 @@ fun DaftarSurahScreen(
                     ) {
                         items(
                             items = uiState.daftarSurah,
-                            key = { it.nomor }
+                            key = { it.nomor },
+                            contentType = { "surah_card" }
                         ) { item ->
                             SurahCard(
                                 item = item,
-                                onClick = { onSurahClick(item.nomor) }
+                                onSurahClick = onSurahClick
                             )
                         }
                     }
@@ -228,9 +227,16 @@ private fun SurahSearchBar(
 @Composable
 private fun SurahCard(
     item: SurahItemUi,
-    onClick: () -> Unit,
+    onSurahClick: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val onCardClick = remember(item.nomor, onSurahClick) {
+        { onSurahClick(item.nomor) }
+    }
+    val progressProvider = remember(item.progresFraksi) {
+        { item.progresFraksi }
+    }
+
     val progressColor = when {
         item.isSelesai -> MaterialTheme.colorScheme.primary
         item.isBerjalan -> MaterialTheme.colorScheme.secondary
@@ -247,10 +253,10 @@ private fun SurahCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick),
+            .clickable(onClick = onCardClick),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, ParchmentDivider)
+        border = SurahCardBorder
     ) {
         Column(
             modifier = Modifier.padding(14.dp)
@@ -321,16 +327,12 @@ private fun SurahCard(
 
                 Spacer(modifier = Modifier.width(HafalanSpacing.SpaceSm))
 
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    Text(
-                        text = item.namaArab,
-                        fontFamily = AmiriFontFamily,
-                        fontSize = 22.sp,
-                        lineHeight = 32.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1
-                    )
-                }
+                Text(
+                    text = item.namaArab,
+                    style = SurahArabicTextStyle,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1
+                )
             }
 
             Spacer(modifier = Modifier.height(HafalanSpacing.GutterSm))
@@ -341,7 +343,7 @@ private fun SurahCard(
                 horizontalArrangement = Arrangement.spacedBy(HafalanSpacing.GutterSm)
             ) {
                 LinearProgressIndicator(
-                    progress = { item.progresFraksi },
+                    progress = progressProvider,
                     modifier = Modifier
                         .weight(1f)
                         .height(6.dp)
@@ -377,7 +379,7 @@ private fun EmptySearchState(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, ParchmentDivider)
+        border = SurahCardBorder
     ) {
         Column(
             modifier = Modifier.padding(HafalanSpacing.SpaceLg),

@@ -5,6 +5,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.fikri.hafalanquran.R
@@ -105,5 +106,22 @@ val ArabicVerseTextStyle = TextStyle(
     fontFamily = AmiriFontFamily,
     fontWeight = FontWeight.Normal,
     fontSize = 24.sp,
-    lineHeight = 52.8.sp
+    lineHeight = 52.8.sp,
+    textDirection = TextDirection.Rtl
+)
+
+val SurahArabicTextStyle = TextStyle(
+    fontFamily = AmiriFontFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 22.sp,
+    lineHeight = 32.sp,
+    textDirection = TextDirection.Rtl
+)
+
+val DetailHeroArabicTextStyle = TextStyle(
+    fontFamily = AmiriFontFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 32.sp,
+    lineHeight = 48.sp,
+    textDirection = TextDirection.Rtl
 )

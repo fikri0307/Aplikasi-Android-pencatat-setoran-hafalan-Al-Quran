@@ -40,7 +40,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,23 +51,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fikri.hafalanquran.R
 import com.fikri.hafalanquran.ui.components.StatusSetoranBadge
-import com.fikri.hafalanquran.ui.theme.AmiriFontFamily
 import com.fikri.hafalanquran.ui.theme.ArabicVerseTextStyle
 import com.fikri.hafalanquran.ui.theme.ChipLancarContainer
+import com.fikri.hafalanquran.ui.theme.DetailHeroArabicTextStyle
 import com.fikri.hafalanquran.ui.theme.ForestGreen
 import com.fikri.hafalanquran.ui.theme.HafalanSpacing
 import com.fikri.hafalanquran.ui.theme.ParchmentDivider
 import com.fikri.hafalanquran.ui.theme.ParchmentTrack
+
+private val DetailCardBorder = BorderStroke(1.dp, ParchmentDivider)
 
 @Composable
 fun DetailSurahScreen(
@@ -90,6 +88,9 @@ fun DetailSurahScreen(
     }
     val onTambahClick = remember(uiState.nomorSurah, onTambahSetoran) {
         { onTambahSetoran(uiState.nomorSurah) }
+    }
+    val onDeleteRequest = remember {
+        { target: SetoranItemUi -> setoranPendingHapus = target }
     }
 
     Column(
@@ -113,13 +114,13 @@ fun DetailSurahScreen(
             verticalArrangement = Arrangement.spacedBy(HafalanSpacing.GutterSm)
         ) {
             uiState.surah?.let { surah ->
-                item(key = "hero") {
+                item(key = "hero", contentType = "hero") {
                     SurahHeroCard(surah = surah)
                     Spacer(modifier = Modifier.height(HafalanSpacing.SpaceSm))
                 }
             }
 
-            item(key = "riwayat_header") {
+            item(key = "riwayat_header", contentType = "section_header") {
                 SectionHeader(
                     icon = Icons.Outlined.HistoryEdu,
                     title = stringResource(R.string.section_riwayat_setoran),
@@ -131,12 +132,12 @@ fun DetailSurahScreen(
             }
 
             if (!hasRiwayat) {
-                item(key = "riwayat_empty") {
+                item(key = "riwayat_empty", contentType = "empty_card") {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, ParchmentDivider)
+                        border = DetailCardBorder
                     ) {
                         Text(
                             text = stringResource(R.string.riwayat_kosong),
@@ -149,17 +150,18 @@ fun DetailSurahScreen(
             } else {
                 items(
                     items = uiState.daftarSetoran,
-                    key = { "setoran_${it.id}" }
+                    key = { "setoran_${it.id}" },
+                    contentType = { "setoran_item" }
                 ) { setoran ->
                     SetoranHistoryCard(
                         setoran = setoran,
-                        onEdit = { onEditSetoran(setoran.id) },
-                        onDeleteRequest = { setoranPendingHapus = setoran }
+                        onEdit = onEditSetoran,
+                        onDeleteRequest = onDeleteRequest
                     )
                 }
             }
 
-            item(key = "ayat_header") {
+            item(key = "ayat_header", contentType = "section_header") {
                 Spacer(modifier = Modifier.height(HafalanSpacing.SpaceSm))
                 SectionHeader(
                     icon = Icons.AutoMirrored.Outlined.MenuBook,
@@ -171,13 +173,13 @@ fun DetailSurahScreen(
 
             when (val ayatState = uiState.ayatState) {
                 is AyatUiState.Loading -> {
-                    item(key = "ayat_loading") {
+                    item(key = "ayat_loading", contentType = "loading_card") {
                         AyatLoadingCard()
                     }
                 }
 
                 is AyatUiState.Error -> {
-                    item(key = "ayat_error") {
+                    item(key = "ayat_error", contentType = "error_card") {
                         AyatErrorCard(
                             message = ayatState.message,
                             onRetry = onRetryAyat
@@ -188,7 +190,8 @@ fun DetailSurahScreen(
                 is AyatUiState.Success -> {
                     items(
                         items = ayatState.daftarAyat,
-                        key = { "ayat_${it.nomorAyat}" }
+                        key = { "ayat_${it.nomorAyat}" },
+                        contentType = { "ayat_item" }
                     ) { ayat ->
                         AyatItemCard(ayat = ayat)
                     }
@@ -277,11 +280,15 @@ private fun DetailSurahTopBar(onBack: () -> Unit) {
 
 @Composable
 private fun SurahHeroCard(surah: DetailSurahInfoUi) {
+    val progressProvider = remember(surah.progresFraksi) {
+        { surah.progresFraksi }
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, ParchmentDivider)
+        border = DetailCardBorder
     ) {
         Column(
             modifier = Modifier
@@ -289,16 +296,12 @@ private fun SurahHeroCard(surah: DetailSurahInfoUi) {
                 .padding(HafalanSpacing.SpaceMd),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Text(
-                    text = surah.namaArab,
-                    fontFamily = AmiriFontFamily,
-                    fontSize = 32.sp,
-                    lineHeight = 48.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.Center
-                )
-            }
+            Text(
+                text = surah.namaArab,
+                style = DetailHeroArabicTextStyle,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center
+            )
 
             Spacer(modifier = Modifier.height(HafalanSpacing.SpaceXs))
 
@@ -334,7 +337,7 @@ private fun SurahHeroCard(surah: DetailSurahInfoUi) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.small,
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                border = BorderStroke(1.dp, ParchmentDivider)
+                border = DetailCardBorder
             ) {
                 Column(
                     modifier = Modifier.padding(HafalanSpacing.GutterSm),
@@ -363,7 +366,7 @@ private fun SurahHeroCard(surah: DetailSurahInfoUi) {
                         )
                     }
                     LinearProgressIndicator(
-                        progress = { surah.progresFraksi },
+                        progress = progressProvider,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
@@ -435,17 +438,24 @@ private fun SectionHeader(
 @Composable
 private fun SetoranHistoryCard(
     setoran: SetoranItemUi,
-    onEdit: () -> Unit,
-    onDeleteRequest: () -> Unit
+    onEdit: (Long) -> Unit,
+    onDeleteRequest: (SetoranItemUi) -> Unit
 ) {
+    val onCardClick = remember(setoran.id, onEdit) {
+        { onEdit(setoran.id) }
+    }
+    val onDeleteClick = remember(setoran, onDeleteRequest) {
+        { onDeleteRequest(setoran) }
+    }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onEdit),
+            .clickable(onClick = onCardClick),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, ParchmentDivider)
+        border = DetailCardBorder
     ) {
         Column(
             modifier = Modifier.padding(HafalanSpacing.SpaceMd),
@@ -479,7 +489,7 @@ private fun SetoranHistoryCard(
                 ) {
                     StatusSetoranBadge(status = setoran.status)
                     IconButton(
-                        onClick = onDeleteRequest,
+                        onClick = onDeleteClick,
                         modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
@@ -529,7 +539,7 @@ private fun AyatItemCard(ayat: AyatItemUi) {
             },
         shape = MaterialTheme.shapes.medium,
         color = containerColor,
-        border = BorderStroke(1.dp, ParchmentDivider)
+        border = DetailCardBorder
     ) {
         Column(
             modifier = Modifier
@@ -585,15 +595,13 @@ private fun AyatItemCard(ayat: AyatItemUi) {
                 }
             }
 
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Text(
-                    text = ayat.teksArab,
-                    style = ArabicVerseTextStyle,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Start
-                )
-            }
+            Text(
+                text = ayat.teksArab,
+                style = ArabicVerseTextStyle,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Start
+            )
 
             Text(
                 text = ayat.teksIndonesia,
@@ -611,7 +619,7 @@ private fun AyatLoadingCard() {
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, ParchmentDivider)
+        border = DetailCardBorder
     ) {
         Row(
             modifier = Modifier
@@ -644,7 +652,7 @@ private fun AyatErrorCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, ParchmentDivider)
+        border = DetailCardBorder
     ) {
         Column(
             modifier = Modifier
