@@ -1,0 +1,139 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "840ce22bdfbbca048b8e0f8b4c81c87b",
+    "entities": [
+      {
+        "tableName": "surah",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`nomor` INTEGER NOT NULL, `namaLatin` TEXT NOT NULL, `nama` TEXT NOT NULL, `arti` TEXT NOT NULL, `jumlahAyat` INTEGER NOT NULL, `tempatTurun` TEXT NOT NULL, PRIMARY KEY(`nomor`))",
+        "fields": [
+          {
+            "fieldPath": "nomor",
+            "columnName": "nomor",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "namaLatin",
+            "columnName": "namaLatin",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nama",
+            "columnName": "nama",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "arti",
+            "columnName": "arti",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "jumlahAyat",
+            "columnName": "jumlahAyat",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tempatTurun",
+            "columnName": "tempatTurun",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "nomor"
+          ]
+        }
+      },
+      {
+        "tableName": "setoran",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nomorSurah` INTEGER NOT NULL, `ayatMulai` INTEGER NOT NULL, `ayatSelesai` INTEGER NOT NULL, `tanggal` INTEGER NOT NULL, `status` TEXT NOT NULL, `catatan` TEXT NOT NULL, FOREIGN KEY(`nomorSurah`) REFERENCES `surah`(`nomor`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nomorSurah",
+            "columnName": "nomorSurah",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ayatMulai",
+            "columnName": "ayatMulai",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ayatSelesai",
+            "columnName": "ayatSelesai",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tanggal",
+            "columnName": "tanggal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "catatan",
+            "columnName": "catatan",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_setoran_nomorSurah",
+            "unique": false,
+            "columnNames": [
+              "nomorSurah"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_setoran_nomorSurah` ON `${TABLE_NAME}` (`nomorSurah`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "surah",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "nomorSurah"
+            ],
+            "referencedColumns": [
+              "nomor"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '840ce22bdfbbca048b8e0f8b4c81c87b')"
+    ]
+  }
+}
