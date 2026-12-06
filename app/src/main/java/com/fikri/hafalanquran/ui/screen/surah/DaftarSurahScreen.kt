@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -35,6 +36,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,11 +62,15 @@ import com.fikri.hafalanquran.ui.theme.ParchmentTrack
 @Composable
 fun DaftarSurahScreen(
     uiState: DaftarSurahUiState,
+    searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     onRetry: () -> Unit,
     onSurahClick: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val listState = rememberLazyListState()
+    val resetSearch = remember(onSearchQueryChange) { { onSearchQueryChange("") } }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -84,9 +92,14 @@ fun DaftarSurahScreen(
             }
 
             is DaftarSurahUiState.Success -> {
+                val isListEmpty by remember(uiState) {
+                    derivedStateOf { uiState.daftarSurah.isEmpty() }
+                }
+
                 SurahSearchBar(
-                    query = uiState.searchQuery,
+                    query = searchQuery,
                     onQueryChange = onSearchQueryChange,
+                    onClearClick = resetSearch,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
@@ -95,9 +108,9 @@ fun DaftarSurahScreen(
                         )
                 )
 
-                if (uiState.daftarSurah.isEmpty()) {
+                if (isListEmpty) {
                     EmptySearchState(
-                        onResetSearch = { onSearchQueryChange("") },
+                        onResetSearch = resetSearch,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
@@ -107,6 +120,7 @@ fun DaftarSurahScreen(
                     )
                 } else {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = HafalanSpacing.Margin,
@@ -161,8 +175,13 @@ private fun DaftarSurahHeader(modifier: Modifier = Modifier) {
 private fun SurahSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
+    onClearClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val showClearButton by remember(query) {
+        derivedStateOf { query.isNotEmpty() }
+    }
+
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -185,8 +204,8 @@ private fun SurahSearchBar(
             )
         },
         trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
+            if (showClearButton) {
+                IconButton(onClick = onClearClick) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
                         contentDescription = stringResource(R.string.cd_clear_search),

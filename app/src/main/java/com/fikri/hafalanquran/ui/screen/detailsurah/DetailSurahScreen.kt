@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -40,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +81,16 @@ fun DetailSurahScreen(
     modifier: Modifier = Modifier
 ) {
     var setoranPendingHapus by remember { mutableStateOf<SetoranItemUi?>(null) }
+    val listState = rememberLazyListState()
+    val jumlahCatatan by remember(uiState.daftarSetoran) {
+        derivedStateOf { uiState.daftarSetoran.size }
+    }
+    val hasRiwayat by remember(uiState.daftarSetoran) {
+        derivedStateOf { uiState.daftarSetoran.isNotEmpty() }
+    }
+    val onTambahClick = remember(uiState.nomorSurah, onTambahSetoran) {
+        { onTambahSetoran(uiState.nomorSurah) }
+    }
 
     Column(
         modifier = modifier
@@ -88,6 +100,7 @@ fun DetailSurahScreen(
         DetailSurahTopBar(onBack = onBack)
 
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
@@ -112,12 +125,12 @@ fun DetailSurahScreen(
                     title = stringResource(R.string.section_riwayat_setoran),
                     trailingText = stringResource(
                         R.string.jumlah_catatan_format,
-                        uiState.daftarSetoran.size
+                        jumlahCatatan
                     )
                 )
             }
 
-            if (uiState.daftarSetoran.isEmpty()) {
+            if (!hasRiwayat) {
                 item(key = "riwayat_empty") {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -184,7 +197,7 @@ fun DetailSurahScreen(
         }
 
         BottomTambahSetoranTray(
-            onClick = { onTambahSetoran(uiState.nomorSurah) }
+            onClick = onTambahClick
         )
     }
 

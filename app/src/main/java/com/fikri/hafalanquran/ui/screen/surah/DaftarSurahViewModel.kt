@@ -11,21 +11,34 @@ import com.fikri.hafalanquran.data.repository.SurahRepository
 import com.fikri.hafalanquran.data.repository.UiResult
 import com.fikri.hafalanquran.domain.ProgressCalculator
 import com.fikri.hafalanquran.domain.model.RentangSetoran
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+@OptIn(FlowPreview::class)
 class DaftarSurahViewModel(
     private val surahRepository: SurahRepository,
     setoranRepository: SetoranRepository
 ) : ViewModel() {
 
-    private val searchQuery = MutableStateFlow("")
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
     private val refreshStatus = MutableStateFlow<UiResult<Unit>>(UiResult.Loading)
+
+    private val debouncedKeywordFlow = _searchQuery
+        .map { it.trim() }
+        .debounce { keyword -> if (keyword.isEmpty()) 0L else SEARCH_DEBOUNCE_MS }
+        .distinctUntilChanged()
 
     private val surahWithProgressFlow = combine(
         surahRepository.observeSurah(),
@@ -60,22 +73,20 @@ class DaftarSurahViewModel(
 
     val uiState: StateFlow<DaftarSurahUiState> = combine(
         surahWithProgressFlow,
-        searchQuery,
+        debouncedKeywordFlow,
         refreshStatus
-    ) { allItems, query, status ->
+    ) { allItems, keyword, status ->
         if (allItems.isEmpty()) {
             return@combine when (status) {
                 is UiResult.Error -> DaftarSurahUiState.Error(status.message)
                 is UiResult.Loading -> DaftarSurahUiState.Loading
                 is UiResult.Success -> DaftarSurahUiState.Success(
                     daftarSurah = emptyList(),
-                    searchQuery = query,
                     isTotalEmpty = true
                 )
             }
         }
 
-        val keyword = query.trim()
         val filtered = if (keyword.isEmpty()) {
             allItems
         } else {
@@ -89,7 +100,6 @@ class DaftarSurahViewModel(
 
         DaftarSurahUiState.Success(
             daftarSurah = filtered,
-            searchQuery = query,
             isTotalEmpty = false
         )
     }.stateIn(
@@ -103,7 +113,7 @@ class DaftarSurahViewModel(
     }
 
     fun onSearchQueryChange(query: String) {
-        searchQuery.value = query
+        _searchQuery.value = query
     }
 
     fun onRetry() {
@@ -121,6 +131,8 @@ class DaftarSurahViewModel(
     }
 
     companion object {
+        private const val SEARCH_DEBOUNCE_MS = 300L
+
         fun factory(
             surahRepository: SurahRepository,
             setoranRepository: SetoranRepository

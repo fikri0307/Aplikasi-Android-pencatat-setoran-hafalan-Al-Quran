@@ -144,8 +144,10 @@ fun AppNavHost(
                     )
                 )
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
                 DaftarSurahScreen(
                     uiState = uiState,
+                    searchQuery = searchQuery,
                     onSearchQueryChange = viewModel::onSearchQueryChange,
                     onRetry = viewModel::onRetry,
                     onSurahClick = { nomorSurah ->

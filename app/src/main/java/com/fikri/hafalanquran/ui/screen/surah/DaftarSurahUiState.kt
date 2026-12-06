@@ -24,7 +24,6 @@ sealed interface DaftarSurahUiState {
     @Immutable
     data class Success(
         val daftarSurah: List<SurahItemUi>,
-        val searchQuery: String = "",
         val isTotalEmpty: Boolean = false
     ) : DaftarSurahUiState
 
