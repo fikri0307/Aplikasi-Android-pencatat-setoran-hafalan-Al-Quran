@@ -59,11 +59,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fikri.hafalanquran.R
-import com.fikri.hafalanquran.data.local.entity.SetoranEntity
-import com.fikri.hafalanquran.data.local.entity.StatusSetoran
-import com.fikri.hafalanquran.data.local.entity.SurahEntity
-import com.fikri.hafalanquran.data.remote.dto.AyatDto
-import com.fikri.hafalanquran.data.repository.UiResult
 import com.fikri.hafalanquran.ui.components.StatusSetoranBadge
 import com.fikri.hafalanquran.ui.theme.AmiriFontFamily
 import com.fikri.hafalanquran.ui.theme.ArabicVerseTextStyle
@@ -72,10 +67,6 @@ import com.fikri.hafalanquran.ui.theme.ForestGreen
 import com.fikri.hafalanquran.ui.theme.HafalanSpacing
 import com.fikri.hafalanquran.ui.theme.ParchmentDivider
 import com.fikri.hafalanquran.ui.theme.ParchmentTrack
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import kotlin.math.roundToInt
 
 @Composable
 fun DetailSurahScreen(
@@ -83,11 +74,11 @@ fun DetailSurahScreen(
     onBack: () -> Unit,
     onTambahSetoran: (Int) -> Unit,
     onEditSetoran: (Long) -> Unit,
-    onHapusSetoran: (SetoranEntity) -> Unit,
+    onHapusSetoran: (Long) -> Unit,
     onRetryAyat: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var setoranPendingHapus by remember { mutableStateOf<SetoranEntity?>(null) }
+    var setoranPendingHapus by remember { mutableStateOf<SetoranItemUi?>(null) }
 
     Column(
         modifier = modifier
@@ -110,11 +101,7 @@ fun DetailSurahScreen(
         ) {
             uiState.surah?.let { surah ->
                 item(key = "hero") {
-                    SurahHeroCard(
-                        surah = surah,
-                        ayatTerhafal = uiState.ayatTerhafal,
-                        progresPersen = uiState.progresPersen
-                    )
+                    SurahHeroCard(surah = surah)
                     Spacer(modifier = Modifier.height(HafalanSpacing.SpaceSm))
                 }
             }
@@ -170,13 +157,13 @@ fun DetailSurahScreen(
             }
 
             when (val ayatState = uiState.ayatState) {
-                is UiResult.Loading -> {
+                is AyatUiState.Loading -> {
                     item(key = "ayat_loading") {
                         AyatLoadingCard()
                     }
                 }
 
-                is UiResult.Error -> {
+                is AyatUiState.Error -> {
                     item(key = "ayat_error") {
                         AyatErrorCard(
                             message = ayatState.message,
@@ -185,15 +172,12 @@ fun DetailSurahScreen(
                     }
                 }
 
-                is UiResult.Success -> {
+                is AyatUiState.Success -> {
                     items(
-                        items = ayatState.data,
+                        items = ayatState.daftarAyat,
                         key = { "ayat_${it.nomorAyat}" }
                     ) { ayat ->
-                        AyatItemCard(
-                            ayat = ayat,
-                            isLancar = ayat.nomorAyat in uiState.ayatLancar
-                        )
+                        AyatItemCard(ayat = ayat)
                     }
                 }
             }
@@ -228,7 +212,7 @@ fun DetailSurahScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        onHapusSetoran(target)
+                        onHapusSetoran(target.id)
                         setoranPendingHapus = null
                     }
                 ) {
@@ -279,11 +263,7 @@ private fun DetailSurahTopBar(onBack: () -> Unit) {
 }
 
 @Composable
-private fun SurahHeroCard(
-    surah: SurahEntity,
-    ayatTerhafal: Int,
-    progresPersen: Float
-) {
+private fun SurahHeroCard(surah: DetailSurahInfoUi) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -298,7 +278,7 @@ private fun SurahHeroCard(
         ) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Text(
-                    text = surah.nama,
+                    text = surah.namaArab,
                     fontFamily = AmiriFontFamily,
                     fontSize = 32.sp,
                     lineHeight = 48.sp,
@@ -360,9 +340,9 @@ private fun SurahHeroCard(
                         Text(
                             text = stringResource(
                                 R.string.detail_progres_nilai_format,
-                                ayatTerhafal,
+                                surah.ayatTerhafal,
                                 surah.jumlahAyat,
-                                progresPersen.roundToInt()
+                                surah.persenBulat
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
@@ -370,7 +350,7 @@ private fun SurahHeroCard(
                         )
                     }
                     LinearProgressIndicator(
-                        progress = { (progresPersen / 100f).coerceIn(0f, 1f) },
+                        progress = { surah.progresFraksi },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
@@ -441,17 +421,10 @@ private fun SectionHeader(
 
 @Composable
 private fun SetoranHistoryCard(
-    setoran: SetoranEntity,
+    setoran: SetoranItemUi,
     onEdit: () -> Unit,
     onDeleteRequest: () -> Unit
 ) {
-    val formattedDate = remember(setoran.tanggal) {
-        SimpleDateFormat("dd MMM yyyy", Locale.forLanguageTag("id-ID"))
-            .format(Date(setoran.tanggal))
-    }
-
-    val isLancar = setoran.status == StatusSetoran.LANCAR
-
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -481,7 +454,7 @@ private fun SetoranHistoryCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = formattedDate,
+                        text = setoran.tanggalFormatted,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -520,11 +493,8 @@ private fun SetoranHistoryCard(
 }
 
 @Composable
-private fun AyatItemCard(
-    ayat: AyatDto,
-    isLancar: Boolean
-) {
-    val containerColor = if (isLancar) {
+private fun AyatItemCard(ayat: AyatItemUi) {
+    val containerColor = if (ayat.isLancar) {
         MaterialTheme.colorScheme.surfaceContainer
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
@@ -535,7 +505,7 @@ private fun AyatItemCard(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .drawBehind {
-                if (isLancar) {
+                if (ayat.isLancar) {
                     val stripeWidth = 3.dp.toPx()
                     drawRect(
                         color = ForestGreen,
@@ -552,7 +522,7 @@ private fun AyatItemCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = if (isLancar) 19.dp else HafalanSpacing.SpaceMd,
+                    start = if (ayat.isLancar) 19.dp else HafalanSpacing.SpaceMd,
                     end = HafalanSpacing.SpaceMd,
                     top = HafalanSpacing.SpaceMd,
                     bottom = HafalanSpacing.SpaceMd
@@ -567,7 +537,7 @@ private fun AyatItemCard(
                     modifier = Modifier
                         .size(26.dp)
                         .background(
-                            color = if (isLancar) ChipLancarContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            color = if (ayat.isLancar) ChipLancarContainer else MaterialTheme.colorScheme.surfaceVariant,
                             shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -575,14 +545,14 @@ private fun AyatItemCard(
                     Text(
                         text = ayat.nomorAyat.toString(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isLancar) {
+                        color = if (ayat.isLancar) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         }
                     )
                 }
-                if (isLancar) {
+                if (ayat.isLancar) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)

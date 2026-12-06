@@ -1,16 +1,55 @@
 package com.fikri.hafalanquran.ui.screen.detailsurah
 
-import com.fikri.hafalanquran.data.local.entity.SetoranEntity
-import com.fikri.hafalanquran.data.local.entity.SurahEntity
-import com.fikri.hafalanquran.data.remote.dto.AyatDto
-import com.fikri.hafalanquran.data.repository.UiResult
+import androidx.compose.runtime.Immutable
+import com.fikri.hafalanquran.data.local.entity.StatusSetoran
 
+@Immutable
+data class DetailSurahInfoUi(
+    val nomor: Int,
+    val namaLatin: String,
+    val namaArab: String,
+    val arti: String,
+    val jumlahAyat: Int,
+    val tempatTurun: String,
+    val ayatTerhafal: Int,
+    val progresFraksi: Float,
+    val persenBulat: Int
+)
+
+@Immutable
+data class SetoranItemUi(
+    val id: Long,
+    val ayatMulai: Int,
+    val ayatSelesai: Int,
+    val tanggalFormatted: String,
+    val status: StatusSetoran,
+    val catatan: String
+)
+
+@Immutable
+data class AyatItemUi(
+    val nomorAyat: Int,
+    val teksArab: String,
+    val teksIndonesia: String,
+    val isLancar: Boolean
+)
+
+@Immutable
+sealed interface AyatUiState {
+    data object Loading : AyatUiState
+
+    @Immutable
+    data class Success(val daftarAyat: List<AyatItemUi>) : AyatUiState
+
+    @Immutable
+    data class Error(val message: String) : AyatUiState
+}
+
+@Immutable
 data class DetailSurahUiState(
     val nomorSurah: Int,
-    val surah: SurahEntity? = null,
+    val surah: DetailSurahInfoUi? = null,
     val ayatTerhafal: Int = 0,
-    val progresPersen: Float = 0f,
-    val daftarSetoran: List<SetoranEntity> = emptyList(),
-    val ayatLancar: Set<Int> = emptySet(),
-    val ayatState: UiResult<List<AyatDto>> = UiResult.Loading
+    val daftarSetoran: List<SetoranItemUi> = emptyList(),
+    val ayatState: AyatUiState = AyatUiState.Loading
 )

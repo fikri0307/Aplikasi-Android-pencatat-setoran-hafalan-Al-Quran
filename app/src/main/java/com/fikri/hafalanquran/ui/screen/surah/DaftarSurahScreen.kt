@@ -54,7 +54,6 @@ import com.fikri.hafalanquran.ui.theme.HafalanSpacing
 import com.fikri.hafalanquran.ui.theme.ParchmentBorder
 import com.fikri.hafalanquran.ui.theme.ParchmentDivider
 import com.fikri.hafalanquran.ui.theme.ParchmentTrack
-import kotlin.math.roundToInt
 
 @Composable
 fun DaftarSurahScreen(
@@ -119,11 +118,11 @@ fun DaftarSurahScreen(
                     ) {
                         items(
                             items = uiState.daftarSurah,
-                            key = { it.surah.nomor }
+                            key = { it.nomor }
                         ) { item ->
                             SurahCard(
                                 item = item,
-                                onClick = { onSurahClick(item.surah.nomor) }
+                                onClick = { onSurahClick(item.nomor) }
                             )
                         }
                     }
@@ -213,19 +212,15 @@ private fun SurahCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val surah = item.surah
-    val isSelesai = item.progresPersen >= 100f
-    val isBerjalan = item.progresPersen > 0f && !isSelesai
-
     val progressColor = when {
-        isSelesai -> MaterialTheme.colorScheme.primary
-        isBerjalan -> MaterialTheme.colorScheme.secondary
+        item.isSelesai -> MaterialTheme.colorScheme.primary
+        item.isBerjalan -> MaterialTheme.colorScheme.secondary
         else -> MaterialTheme.colorScheme.outlineVariant
     }
 
     val persenTextColor = when {
-        isSelesai -> MaterialTheme.colorScheme.primary
-        isBerjalan -> MaterialTheme.colorScheme.secondary
+        item.isSelesai -> MaterialTheme.colorScheme.primary
+        item.isBerjalan -> MaterialTheme.colorScheme.secondary
         else -> MaterialTheme.colorScheme.outline
     }
 
@@ -260,7 +255,7 @@ private fun SurahCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = surah.nomor.toString(),
+                            text = item.nomor.toString(),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -274,14 +269,14 @@ private fun SurahCard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = surah.namaLatin,
+                                text = item.namaLatin,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
-                            if (isSelesai) {
+                            if (item.isSelesai) {
                                 Icon(
                                     imageVector = Icons.Filled.Verified,
                                     contentDescription = stringResource(R.string.cd_verified_surah),
@@ -293,9 +288,9 @@ private fun SurahCard(
                         Text(
                             text = stringResource(
                                 R.string.surah_meta_format,
-                                surah.arti,
-                                surah.jumlahAyat,
-                                surah.tempatTurun
+                                item.arti,
+                                item.jumlahAyat,
+                                item.tempatTurun
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -309,7 +304,7 @@ private fun SurahCard(
 
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Text(
-                        text = surah.nama,
+                        text = item.namaArab,
                         fontFamily = AmiriFontFamily,
                         fontSize = 22.sp,
                         lineHeight = 32.sp,
@@ -327,7 +322,7 @@ private fun SurahCard(
                 horizontalArrangement = Arrangement.spacedBy(HafalanSpacing.GutterSm)
             ) {
                 LinearProgressIndicator(
-                    progress = { (item.progresPersen / 100f).coerceIn(0f, 1f) },
+                    progress = { item.progresFraksi },
                     modifier = Modifier
                         .weight(1f)
                         .height(6.dp)
@@ -342,8 +337,8 @@ private fun SurahCard(
                     text = stringResource(
                         R.string.surah_progress_format,
                         item.ayatTerhafal,
-                        surah.jumlahAyat,
-                        item.progresPersen.roundToInt()
+                        item.jumlahAyat,
+                        item.persenBulat
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,

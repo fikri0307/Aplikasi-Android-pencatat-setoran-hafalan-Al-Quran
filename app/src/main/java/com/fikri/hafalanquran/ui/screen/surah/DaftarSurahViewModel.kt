@@ -27,13 +27,43 @@ class DaftarSurahViewModel(
     private val searchQuery = MutableStateFlow("")
     private val refreshStatus = MutableStateFlow<UiResult<Unit>>(UiResult.Loading)
 
-    val uiState: StateFlow<DaftarSurahUiState> = combine(
+    private val surahWithProgressFlow = combine(
         surahRepository.observeSurah(),
-        setoranRepository.observeAll(),
+        setoranRepository.observeAll()
+    ) { daftarSurah, daftarSetoran ->
+        val rentangLancarBySurah = daftarSetoran
+            .asSequence()
+            .filter { it.status == StatusSetoran.LANCAR }
+            .map { RentangSetoran(it.nomorSurah, it.ayatMulai, it.ayatSelesai) }
+            .groupBy { it.nomorSurah }
+
+        daftarSurah.map { surah ->
+            val setoranSurah = rentangLancarBySurah[surah.nomor].orEmpty()
+            val persen = ProgressCalculator.progresSurah(surah.nomor, setoranSurah)
+            val terhafal = ((persen / 100f) * surah.jumlahAyat).roundToInt()
+            val persenBulat = persen.roundToInt()
+            SurahItemUi(
+                nomor = surah.nomor,
+                namaLatin = surah.namaLatin,
+                namaArab = surah.nama,
+                arti = surah.arti,
+                jumlahAyat = surah.jumlahAyat,
+                tempatTurun = surah.tempatTurun,
+                ayatTerhafal = terhafal,
+                progresFraksi = (persen / 100f).coerceIn(0f, 1f),
+                persenBulat = persenBulat,
+                isSelesai = persen >= 100f,
+                isBerjalan = persen > 0f && persen < 100f
+            )
+        }
+    }
+
+    val uiState: StateFlow<DaftarSurahUiState> = combine(
+        surahWithProgressFlow,
         searchQuery,
         refreshStatus
-    ) { daftarSurah, daftarSetoran, query, status ->
-        if (daftarSurah.isEmpty()) {
+    ) { allItems, query, status ->
+        if (allItems.isEmpty()) {
             return@combine when (status) {
                 is UiResult.Error -> DaftarSurahUiState.Error(status.message)
                 is UiResult.Loading -> DaftarSurahUiState.Loading
@@ -45,37 +75,20 @@ class DaftarSurahViewModel(
             }
         }
 
-        val rentangLancarBySurah = daftarSetoran
-            .asSequence()
-            .filter { it.status == StatusSetoran.LANCAR }
-            .map { RentangSetoran(it.nomorSurah, it.ayatMulai, it.ayatSelesai) }
-            .groupBy { it.nomorSurah }
-
         val keyword = query.trim()
         val filtered = if (keyword.isEmpty()) {
-            daftarSurah
+            allItems
         } else {
             val nomorQuery = keyword.toIntOrNull()
-            daftarSurah.filter { surah ->
-                surah.namaLatin.contains(keyword, ignoreCase = true) ||
-                    (nomorQuery != null && surah.nomor == nomorQuery) ||
-                    surah.nomor.toString().contains(keyword)
+            allItems.filter { item ->
+                item.namaLatin.contains(keyword, ignoreCase = true) ||
+                    (nomorQuery != null && item.nomor == nomorQuery) ||
+                    item.nomor.toString().contains(keyword)
             }
         }
 
-        val items = filtered.map { surah ->
-            val setoranSurah = rentangLancarBySurah[surah.nomor].orEmpty()
-            val persen = ProgressCalculator.progresSurah(surah.nomor, setoranSurah)
-            val terhafal = ((persen / 100f) * surah.jumlahAyat).roundToInt()
-            SurahItemUi(
-                surah = surah,
-                ayatTerhafal = terhafal,
-                progresPersen = persen
-            )
-        }
-
         DaftarSurahUiState.Success(
-            daftarSurah = items,
+            daftarSurah = filtered,
             searchQuery = query,
             isTotalEmpty = false
         )

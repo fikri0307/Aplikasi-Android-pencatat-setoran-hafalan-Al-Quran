@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.fikri.hafalanquran.data.local.entity.SetoranEntity
 import com.fikri.hafalanquran.data.local.entity.StatusSetoran
 import com.fikri.hafalanquran.data.remote.dto.AyatDto
 import com.fikri.hafalanquran.data.repository.SetoranRepository
@@ -19,6 +18,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 class DetailSurahViewModel(
@@ -28,12 +30,13 @@ class DetailSurahViewModel(
 ) : ViewModel() {
 
     private val ayatResult = MutableStateFlow<UiResult<List<AyatDto>>>(UiResult.Loading)
+    private val dateFormatter = SimpleDateFormat("dd MMM yyyy", Locale.forLanguageTag("id-ID"))
 
     val uiState: StateFlow<DetailSurahUiState> = combine(
         surahRepository.observeSurahByNomor(nomorSurah),
         setoranRepository.observeBySurah(nomorSurah),
         ayatResult
-    ) { surah, daftarSetoran, ayatState ->
+    ) { surah, daftarSetoran, ayatRaw ->
         val setoranLancar = daftarSetoran.filter { it.status == StatusSetoran.LANCAR }
         val rentangLancar = setoranLancar.map {
             RentangSetoran(it.nomorSurah, it.ayatMulai, it.ayatSelesai)
@@ -53,14 +56,52 @@ class DetailSurahViewModel(
             ayatLancarSet.size
         }
 
+        val surahInfo = surah?.let {
+            DetailSurahInfoUi(
+                nomor = it.nomor,
+                namaLatin = it.namaLatin,
+                namaArab = it.nama,
+                arti = it.arti,
+                jumlahAyat = it.jumlahAyat,
+                tempatTurun = it.tempatTurun,
+                ayatTerhafal = ayatTerhafal,
+                progresFraksi = (progresPersen / 100f).coerceIn(0f, 1f),
+                persenBulat = progresPersen.roundToInt()
+            )
+        }
+
+        val setoranUiList = daftarSetoran.map { item ->
+            SetoranItemUi(
+                id = item.id,
+                ayatMulai = item.ayatMulai,
+                ayatSelesai = item.ayatSelesai,
+                tanggalFormatted = dateFormatter.format(Date(item.tanggal)),
+                status = item.status,
+                catatan = item.catatan
+            )
+        }
+
+        val ayatUiState = when (ayatRaw) {
+            is UiResult.Loading -> AyatUiState.Loading
+            is UiResult.Error -> AyatUiState.Error(ayatRaw.message)
+            is UiResult.Success -> AyatUiState.Success(
+                daftarAyat = ayatRaw.data.map { dto ->
+                    AyatItemUi(
+                        nomorAyat = dto.nomorAyat,
+                        teksArab = dto.teksArab,
+                        teksIndonesia = dto.teksIndonesia,
+                        isLancar = dto.nomorAyat in ayatLancarSet
+                    )
+                }
+            )
+        }
+
         DetailSurahUiState(
             nomorSurah = nomorSurah,
-            surah = surah,
+            surah = surahInfo,
             ayatTerhafal = ayatTerhafal,
-            progresPersen = progresPersen,
-            daftarSetoran = daftarSetoran,
-            ayatLancar = ayatLancarSet,
-            ayatState = ayatState
+            daftarSetoran = setoranUiList,
+            ayatState = ayatUiState
         )
     }.stateIn(
         scope = viewModelScope,
@@ -79,9 +120,10 @@ class DetailSurahViewModel(
         muatAyat()
     }
 
-    fun onHapusSetoran(setoran: SetoranEntity) {
+    fun onHapusSetoran(setoranId: Long) {
         viewModelScope.launch {
-            setoranRepository.hapus(setoran)
+            val target = setoranRepository.getById(setoranId) ?: return@launch
+            setoranRepository.hapus(target)
         }
     }
 
